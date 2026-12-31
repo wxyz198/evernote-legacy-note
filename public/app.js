@@ -30,6 +30,7 @@
     savedRange: null,
     savedMdSelection: null,
     savedPreviewRange: null,
+    lastFocusPane: 'notelist',
     sectionOpen: { shortcuts: true, notebooks: true, tags: true }
   };
 
@@ -83,6 +84,21 @@
     $('notesDirHint').textContent = `本地資料夾：${state.notesDir}`;
     $('notesDirHint').title = state.notesDir;
 
+    if (data.layout) {
+      applyLayoutWidths(data.layout.sidebarWidth, data.layout.notelistWidth);
+      if (!state.windowSized && data.layout.windowWidth >= 500 && data.layout.windowHeight >= 400) {
+        state.windowSized = true;
+        try {
+          if (
+            Math.abs(window.outerWidth - data.layout.windowWidth) > 8 ||
+            Math.abs(window.outerHeight - data.layout.windowHeight) > 8
+          ) {
+            window.resizeTo(data.layout.windowWidth, data.layout.windowHeight);
+          }
+        } catch (_) {}
+      }
+    }
+
     renderSidebar();
     renderNoteList();
 
@@ -107,24 +123,18 @@
     return state.notes.filter((n) => !n.trashed && n.notebookId === nbId).length;
   }
 
-  function getStackNoteCount(stackId) {
-    const childIds = new Set(state.notebooks.filter((n) => n.stackId === stackId).map((n) => n.id));
-    return state.notes.filter((n) => !n.trashed && childIds.has(n.notebookId)).length;
+  function getStackNotebookCount(stackId) {
+    return state.notebooks.filter((n) => n.stackId === stackId).length;
   }
 
   function renderSidebar() {
-    const activeNotes = state.notes.filter((n) => !n.trashed);
     const trashedNotes = state.notes.filter((n) => n.trashed);
 
-    $('allNotesCount').textContent = `(${activeNotes.length})`;
     $('trashCount').textContent = `(${trashedNotes.length})`;
-
-    $('navAllNotes').classList.toggle('active', state.view.type === 'all');
     $('navTrash').classList.toggle('active', state.view.type === 'trash');
 
     renderShortcuts();
     renderNotebooksTree();
-    renderTagsList();
   }
 
   function renderShortcuts() {
@@ -170,7 +180,10 @@
         if (state.view.type === 'notebook' && state.view.id === nb.id) el.classList.add('active');
         el.innerHTML = `<span class="nav-icon">◫</span><span class="nav-label"></span><span class="nav-count">(${getNotebookNoteCount(nb.id)})</span>`;
         el.querySelector('.nav-label').textContent = nb.name;
-        el.addEventListener('click', () => selectView('notebook', nb.id));
+        el.addEventListener('click', () => {
+      state.lastFocusPane = 'sidebar';
+      selectView('notebook', nb.id);
+    });
         el.addEventListener('contextmenu', (e) => {
           e.preventDefault();
           showContextMenu(e.clientX, e.clientY, [
@@ -224,7 +237,10 @@
     el.innerHTML = `<span class="nav-label"></span><span class="nav-count">(${count})</span>`;
     el.querySelector('.nav-label').textContent = nb.name;
 
-    el.addEventListener('click', () => selectView('notebook', nb.id));
+    el.addEventListener('click', () => {
+      state.lastFocusPane = 'sidebar';
+      selectView('notebook', nb.id);
+    });
 
     // Drag start (dragging a notebook into a stack)
     el.addEventListener('dragstart', (e) => {
@@ -282,7 +298,7 @@
       header.classList.add('active');
     }
 
-    const totalCount = getStackNoteCount(stack.id);
+    const totalCount = getStackNotebookCount(stack.id);
     header.innerHTML = `
       <span class="caret ${stack.expanded ? 'open' : 'closed'}">▾</span>
       <span class="nav-label"></span>
@@ -444,6 +460,7 @@
       card.className = 'note-card';
       if (note.id === state.activeNoteId) card.classList.add('active');
       card.draggable = !note.trashed;
+      card.tabIndex = 0;
 
       const nb = state.notebooks.find((n) => n.id === note.notebookId);
       card.innerHTML = `
@@ -461,7 +478,11 @@
       card.querySelector('.note-card-preview').textContent = note.preview || '（尚無內容）';
       card.querySelector('.note-card-meta span:last-child').textContent = nb ? nb.name : '';
 
-      card.addEventListener('click', () => openNote(note.id));
+      card.addEventListener('click', () => {
+        state.lastFocusPane = 'notelist';
+        card.focus();
+        openNote(note.id);
+      });
 
       card.addEventListener('dragstart', (e) => {
         e.dataTransfer.setData('application/x-en-note', note.id);
@@ -572,8 +593,6 @@
       if (nb.id === note.notebookId) opt.selected = true;
       nbSelect.appendChild(opt);
     }
-
-    renderNoteTags();
 
     // Switch between HTML and Markdown editor
     const isMd = note.format === 'md';
@@ -1402,13 +1421,45 @@
     });
   }
 
-  // --- Resizable Splitters ---
-  function initSplitters() {
-    setupSplitter($('splitter1'), $('sidebar'), 180, 420);
-    setupSplitter($('splitter2'), $('notelistPane'), 220, 480);
+  // --- Resizable Splitters & Window Size (Auto-remember in localStorage + meta.json) ---
+  function applyLayoutWidths(sidebarW, listW) {
+    if (sidebarW >= 140 && sidebarW <= 600) {
+      $('sidebar').style.width = `${sidebarW}px`;
+      localStorage.setItem('en_sidebar_width', String(sidebarW));
+    }
+    if (listW >= 180 && listW <= 700) {
+      $('notelistPane').style.width = `${listW}px`;
+      localStorage.setItem('en_notelist_width', String(listW));
+    }
   }
 
-  function setupSplitter(splitter, targetPane, minW, maxW) {
+  let layoutSaveTimer = null;
+  function saveLayoutToServer(partial) {
+    if (layoutSaveTimer) clearTimeout(layoutSaveTimer);
+    layoutSaveTimer = setTimeout(() => {
+      api('/api/layout', { method: 'PATCH', body: partial }).catch(() => {});
+    }, 300);
+  }
+
+  function initSplitters() {
+    const savedSidebar = Number(localStorage.getItem('en_sidebar_width'));
+    const savedList = Number(localStorage.getItem('en_notelist_width'));
+    applyLayoutWidths(savedSidebar, savedList);
+
+    setupSplitter($('splitter1'), $('sidebar'), 140, 600, 'en_sidebar_width', 'sidebarWidth');
+    setupSplitter($('splitter2'), $('notelistPane'), 180, 700, 'en_notelist_width', 'notelistWidth');
+
+    window.addEventListener('resize', () => {
+      if (window.outerWidth >= 500 && window.outerHeight >= 400) {
+        saveLayoutToServer({
+          windowWidth: window.outerWidth,
+          windowHeight: window.outerHeight
+        });
+      }
+    });
+  }
+
+  function setupSplitter(splitter, targetPane, minW, maxW, storageKey, layoutKey) {
     let startX = 0;
     let startW = 0;
 
@@ -1420,6 +1471,13 @@
       splitter.classList.remove('dragging');
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
+      const finalW = Math.round(targetPane.getBoundingClientRect().width);
+      if (storageKey) {
+        localStorage.setItem(storageKey, String(finalW));
+      }
+      if (layoutKey) {
+        saveLayoutToServer({ [layoutKey]: finalW });
+      }
     };
 
     splitter.addEventListener('mousedown', (e) => {
@@ -1485,8 +1543,20 @@
       }
     });
 
-    $('navAllNotes').addEventListener('click', () => selectView('all'));
-    $('navTrash').addEventListener('click', () => selectView('trash'));
+    $('navTrash').addEventListener('click', () => {
+      state.lastFocusPane = 'sidebar';
+      selectView('trash');
+    });
+    $('navTrash').addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const trashedCount = state.notes.filter((n) => n.trashed).length;
+      showContextMenu(e.clientX, e.clientY, [
+        { label: '檢視垃圾桶', action: () => selectView('trash') },
+        ...(trashedCount > 0
+          ? [{ sep: true }, { label: `清空垃圾桶 (${trashedCount})`, danger: true, action: () => emptyTrash() }]
+          : [])
+      ]);
+    });
 
     // Note list search & sort
     $('searchInput').addEventListener('input', (e) => {
@@ -1509,22 +1579,6 @@
     // Editor inputs
     $('noteTitleInput').addEventListener('input', () => scheduleSave());
     $('noteNotebookSelect').addEventListener('change', () => scheduleSave(true));
-
-    $('noteTagInput').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ',') {
-        e.preventDefault();
-        const tag = e.target.value.replace(/,/g, '').trim();
-        if (tag && state.activeNote) {
-          state.activeNote.tags = state.activeNote.tags || [];
-          if (!state.activeNote.tags.includes(tag)) {
-            state.activeNote.tags.push(tag);
-            renderNoteTags();
-            scheduleSave(true);
-          }
-        }
-        e.target.value = '';
-      }
-    });
 
     $('btnStarNote').addEventListener('click', () => {
       if (state.activeNote) toggleShortcut('note', state.activeNote.id);
@@ -1641,6 +1695,30 @@
         e.preventDefault();
         $('searchInput').focus();
         $('searchInput').select();
+      } else if (e.key === 'Delete' && $('modalBackdrop').classList.contains('hidden')) {
+        const active = document.activeElement;
+        const isTyping =
+          active &&
+          (active.tagName === 'INPUT' ||
+            active.tagName === 'TEXTAREA' ||
+            active.tagName === 'SELECT' ||
+            active.isContentEditable);
+        if (isTyping) return;
+
+        if (state.lastFocusPane === 'sidebar' && state.view.type === 'notebook') {
+          const nb = state.notebooks.find((n) => n.id === state.view.id);
+          if (nb) {
+            e.preventDefault();
+            deleteNotebook(nb);
+          }
+        } else if (state.activeNoteId && state.activeNote) {
+          e.preventDefault();
+          if (state.activeNote.trashed) {
+            permanentlyDeleteNote(state.activeNoteId);
+          } else {
+            trashNote(state.activeNoteId);
+          }
+        }
       }
     });
 

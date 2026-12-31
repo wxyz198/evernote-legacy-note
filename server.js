@@ -170,6 +170,7 @@ function loadMeta() {
     meta.notebooks = meta.notebooks || [];
     meta.notes = meta.notes || [];
     meta.shortcuts = meta.shortcuts || [];
+    meta.layout = meta.layout || {};
     return meta;
   } catch (err) {
     console.error('Failed to parse meta.json:', err);
@@ -244,7 +245,7 @@ git diff .             # 查詢目前目錄與 repo 的差異
       title: '歡迎使用 Evernote Legacy 本地筆記',
       notebookId: nbWelcomeId,
       format: 'html',
-      tags: ['說明', 'HTML'],
+      tags: [],
       createdAt: now,
       updatedAt: now,
       trashed: false,
@@ -256,7 +257,7 @@ git diff .             # 查詢目前目錄與 repo 的差異
       title: 'git commands (Markdown 範例)',
       notebookId: nbGitId,
       format: 'md',
-      tags: ['Git', 'Markdown'],
+      tags: [],
       createdAt: now,
       updatedAt: now,
       trashed: false,
@@ -268,7 +269,7 @@ git diff .             # 查詢目前目錄與 repo 的差異
       title: '堆疊分類範例記事',
       notebookId: nbSub1Id,
       format: 'html',
-      tags: ['規格'],
+      tags: [],
       createdAt: now,
       updatedAt: now,
       trashed: false,
@@ -487,8 +488,23 @@ async function handleApi(req, res, urlObj) {
       stacks: meta.stacks,
       notebooks: meta.notebooks,
       shortcuts: meta.shortcuts,
-      notes: meta.notes
+      notes: meta.notes,
+      layout: meta.layout || {}
     });
+  }
+
+  // PATCH /api/layout
+  if (method === 'PATCH' && pathname === '/api/layout') {
+    const body = await readJsonBody(req);
+    meta.layout = meta.layout || {};
+    for (const key of ['sidebarWidth', 'notelistWidth', 'windowWidth', 'windowHeight']) {
+      if (typeof body[key] === 'number' && Number.isFinite(body[key]) && body[key] > 100) {
+        meta.layout[key] = Math.round(body[key]);
+      }
+    }
+    saveMeta(meta);
+    console.log('[Layout saved]', JSON.stringify(meta.layout));
+    return sendJson(res, 200, { layout: meta.layout });
   }
 
   // POST /api/rescan

@@ -140,8 +140,8 @@ html, body {
 /* Left Sidebar (Evernote Legacy Dark) */
 .sidebar {
   width: 245px;
-  min-width: 180px;
-  max-width: 420px;
+  min-width: 140px;
+  max-width: 600px;
   background: var(--sidebar-bg);
   color: var(--sidebar-text);
   display: flex;
@@ -396,8 +396,8 @@ html, body {
 /* Middle Note List Pane */
 .notelist-pane {
   width: 300px;
-  min-width: 220px;
-  max-width: 480px;
+  min-width: 180px;
+  max-width: 700px;
   background: var(--list-bg);
   display: flex;
   flex-direction: column;
@@ -491,6 +491,7 @@ html, body {
   cursor: pointer;
   border-left: 3px solid transparent;
   transition: background 0.1s;
+  outline: none;
 }
 
 .note-card:hover {

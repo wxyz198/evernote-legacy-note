@@ -62,13 +62,6 @@
           <div class="nav-section-body" id="shortcutsList"></div>
         </div>
 
-        <!-- All Notes -->
-        <div class="nav-item nav-top-item" id="navAllNotes" data-view="all">
-          <span class="nav-icon">▤</span>
-          <span class="nav-label">所有記事</span>
-          <span class="nav-count" id="allNotesCount">(0)</span>
-        </div>
-
         <!-- Notebooks & Stacks -->
         <div class="nav-section">
           <div class="nav-section-header" data-toggle="notebooks">
@@ -78,16 +71,6 @@
             <button class="nav-inline-btn" id="btnQuickAddNb" title="新增記事本">+</button>
           </div>
           <div class="nav-section-body" id="notebooksTree"></div>
-        </div>
-
-        <!-- Tags -->
-        <div class="nav-section">
-          <div class="nav-section-header" data-toggle="tags">
-            <span class="caret open" id="caretTags">▾</span>
-            <span class="nav-icon">⚑</span>
-            <span class="nav-label">標籤</span>
-          </div>
-          <div class="nav-section-body" id="tagsList"></div>
         </div>
 
         <!-- Trash -->
@@ -123,7 +106,7 @@
           </select>
         </div>
         <div class="search-box">
-          <input type="text" id="searchInput" placeholder="搜尋記事標題、內容或標籤..." autocomplete="off" />
+          <input type="text" id="searchInput" placeholder="搜尋記事標題或內容..." autocomplete="off" />
           <button class="search-clear hidden" id="btnClearSearch" title="清除搜尋">✕</button>
         </div>
       </div>
@@ -158,14 +141,10 @@
           </div>
         </div>
 
-        <!-- Note Meta Row (Notebook, Tags, Date) -->
+        <!-- Note Meta Row (Notebook, Date) -->
         <div class="editor-meta">
           <div class="meta-left">
             <select class="notebook-select" id="noteNotebookSelect" title="所屬記事本"></select>
-            <div class="tags-editor" id="tagsEditor">
-              <div class="tag-chips" id="noteTagChips"></div>
-              <input type="text" class="tag-input" id="noteTagInput" placeholder="新增標籤..." />
-            </div>
           </div>
           <div class="meta-right">
             <span class="note-date" id="noteDateDisplay"></span>

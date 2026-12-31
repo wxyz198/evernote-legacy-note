@@ -4,6 +4,7 @@ cd /d "%~dp0"
 
 set "PORT=3847"
 set "URL=http://127.0.0.1:%PORT%"
+set "META=%~dp0data\meta.json"
 
 echo ============================================
 echo   Evernote Legacy Note Local Server
@@ -19,11 +20,11 @@ if %errorlevel%==0 (
     goto :OPEN_APP
 )
 
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Milliseconds 900; $chrome = @('C:\Program Files\Google\Chrome\Application\chrome.exe','C:\Program Files (x86)\Google\Chrome\Application\chrome.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($chrome) { Start-Process $chrome -ArgumentList '--app=%URL%' } else { $edge = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe','C:\Program Files\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($edge) { Start-Process $edge -ArgumentList '--app=%URL%','--disable-features=msEdgeMiniMenu,MiniMenu' } else { Start-Process '%URL%' } }"
+start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Milliseconds 900; $winArg = $null; if (Test-Path '%META%') { try { $m = Get-Content '%META%' -Raw | ConvertFrom-Json; if ($m.layout.windowWidth -and $m.layout.windowHeight) { $winArg = '--window-size=' + $m.layout.windowWidth + ',' + $m.layout.windowHeight } } catch {} }; $chrome = @('C:\Program Files\Google\Chrome\Application\chrome.exe','C:\Program Files (x86)\Google\Chrome\Application\chrome.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($chrome) { $a = @('--app=%URL%'); if ($winArg) { $a += $winArg }; Start-Process $chrome -ArgumentList $a } else { $edge = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe','C:\Program Files\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($edge) { $a = @('--app=%URL%','--disable-features=msEdgeMiniMenu,MiniMenu'); if ($winArg) { $a += $winArg }; Start-Process $edge -ArgumentList $a } else { Start-Process '%URL%' } }"
 
 node server.js
 goto :EOF
 
 :OPEN_APP
-powershell -NoProfile -WindowStyle Hidden -Command "$chrome = @('C:\Program Files\Google\Chrome\Application\chrome.exe','C:\Program Files (x86)\Google\Chrome\Application\chrome.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($chrome) { Start-Process $chrome -ArgumentList '--app=%URL%' } else { $edge = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe','C:\Program Files\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($edge) { Start-Process $edge -ArgumentList '--app=%URL%','--disable-features=msEdgeMiniMenu,MiniMenu' } else { Start-Process '%URL%' } }"
+powershell -NoProfile -WindowStyle Hidden -Command "$winArg = $null; if (Test-Path '%META%') { try { $m = Get-Content '%META%' -Raw | ConvertFrom-Json; if ($m.layout.windowWidth -and $m.layout.windowHeight) { $winArg = '--window-size=' + $m.layout.windowWidth + ',' + $m.layout.windowHeight } } catch {} }; $chrome = @('C:\Program Files\Google\Chrome\Application\chrome.exe','C:\Program Files (x86)\Google\Chrome\Application\chrome.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($chrome) { $a = @('--app=%URL%'); if ($winArg) { $a += $winArg }; Start-Process $chrome -ArgumentList $a } else { $edge = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe','C:\Program Files\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($edge) { $a = @('--app=%URL%','--disable-features=msEdgeMiniMenu,MiniMenu'); if ($winArg) { $a += $winArg }; Start-Process $edge -ArgumentList $a } else { Start-Process '%URL%' } }"
 goto :EOF
