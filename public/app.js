@@ -34,6 +34,39 @@
     sectionOpen: { shortcuts: true, notebooks: true, tags: true }
   };
 
+  const POPOUT_NOTE_ID = new URLSearchParams(window.location.search).get('popout');
+  const IS_POPOUT = Boolean(POPOUT_NOTE_ID);
+  const WINDOW_ID = 'win_' + Math.random().toString(36).slice(2, 10);
+  const syncChannel = typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel('evernote_legacy_sync')
+    : null;
+
+  if (IS_POPOUT) {
+    document.body.classList.add('popout-mode');
+  }
+
+  function broadcastSync(type, payload = {}) {
+    if (!syncChannel) return;
+    try {
+      syncChannel.postMessage({ type, senderId: WINDOW_ID, ...payload });
+    } catch (_) {}
+  }
+
+  function openNoteInPopout(noteId) {
+    if (!noteId) return;
+    flushSave();
+    const w = 920;
+    const h = 680;
+    const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2));
+    const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2));
+    const features = `popup=yes,width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`;
+    const url = `/?popout=${encodeURIComponent(noteId)}`;
+    const win = window.open(url, `en_note_${noteId}`, features);
+    if (win) {
+      win.focus();
+    }
+  }
+
   // DOM Shortcuts
   const $ = (id) => document.getElementById(id);
 
@@ -84,7 +117,7 @@
     $('notesDirHint').textContent = `本地資料夾：${state.notesDir}`;
     $('notesDirHint').title = state.notesDir;
 
-    if (data.layout) {
+    if (data.layout && !IS_POPOUT) {
       applyLayoutWidths(data.layout.sidebarWidth, data.layout.notelistWidth);
       if (!state.windowSized && data.layout.windowWidth >= 500 && data.layout.windowHeight >= 400) {
         state.windowSized = true;
@@ -97,6 +130,17 @@
           }
         } catch (_) {}
       }
+    }
+
+    if (IS_POPOUT) {
+      const exists = state.notes.some((n) => n.id === POPOUT_NOTE_ID);
+      if (exists) {
+        await openNote(POPOUT_NOTE_ID, true);
+      } else {
+        clearEditor();
+        document.title = '找不到記事 - Evernote Legacy Note';
+      }
+      return;
     }
 
     renderSidebar();
@@ -181,9 +225,10 @@
         el.innerHTML = `<span class="nav-icon">◫</span><span class="nav-label"></span><span class="nav-count">(${getNotebookNoteCount(nb.id)})</span>`;
         el.querySelector('.nav-label').textContent = nb.name;
         el.addEventListener('click', () => {
-      state.lastFocusPane = 'sidebar';
-      selectView('notebook', nb.id);
-    });
+          state.lastFocusPane = 'sidebar';
+          selectView('notebook', nb.id);
+        });
+        bindNotebookDropTarget(el, nb.id);
         el.addEventListener('contextmenu', (e) => {
           e.preventDefault();
           showContextMenu(e.clientX, e.clientY, [
@@ -248,22 +293,8 @@
       e.dataTransfer.effectAllowed = 'move';
     });
 
-    // Drop target (dropping a note onto this notebook)
-    el.addEventListener('dragover', (e) => {
-      if (e.dataTransfer.types.includes('application/x-en-note')) {
-        e.preventDefault();
-        el.classList.add('drag-over');
-      }
-    });
-    el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
-    el.addEventListener('drop', async (e) => {
-      e.preventDefault();
-      el.classList.remove('drag-over');
-      const noteId = e.dataTransfer.getData('application/x-en-note');
-      if (noteId) {
-        await moveNoteToNotebook(noteId, nb.id);
-      }
-    });
+    // Drop target (dropping a note or external OS files onto this notebook)
+    bindNotebookDropTarget(el, nb.id);
 
     el.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -272,7 +303,7 @@
         { label: '在此新增 HTML 記事', action: () => createNote('html', nb.id) },
         { label: '在此新增 Markdown 記事', action: () => createNote('md', nb.id) },
         { sep: true },
-        { label: '重新命名記事本', action: () => promptRenameNotebook(nb) },
+        { label: '重新命名筆記本', action: () => promptRenameNotebook(nb) },
         { label: '移動至堆疊...', action: () => promptMoveNotebookToStack(nb) },
         { label: '建立新堆疊並移入...', action: () => promptCreateStackWithNotebook(nb) },
         ...(nb.stackId
@@ -280,7 +311,7 @@
           : []),
         { label: isStarred ? '從捷徑移除' : '加入捷徑', action: () => toggleShortcut('notebook', nb.id) },
         { sep: true },
-        { label: '刪除記事本', danger: true, action: () => deleteNotebook(nb) }
+        { label: '刪除筆記本', danger: true, action: () => deleteNotebook(nb) }
       ];
       showContextMenu(e.clientX, e.clientY, items);
     });
@@ -336,10 +367,10 @@
     header.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       showContextMenu(e.clientX, e.clientY, [
-        { label: '在堆疊中新增記事本', action: () => promptCreateNotebook(stack.id) },
+        { label: '在堆疊中新增筆記本', action: () => promptCreateNotebook(stack.id) },
         { label: '重新命名堆疊', action: () => promptRenameStack(stack) },
         { sep: true },
-        { label: '解散堆疊（保留子記事本）', danger: true, action: () => deleteStack(stack) }
+        { label: '解散堆疊（保留子筆記本）', danger: true, action: () => deleteStack(stack) }
       ]);
     });
 
@@ -432,7 +463,7 @@
     if (state.view.type === 'tag') return `標籤：${state.view.id}`;
     if (state.view.type === 'notebook') {
       const nb = state.notebooks.find((n) => n.id === state.view.id);
-      return nb ? nb.name : '記事本';
+      return nb ? nb.name : '筆記本';
     }
     if (state.view.type === 'stack') {
       const st = state.stacks.find((s) => s.id === state.view.id);
@@ -459,7 +490,7 @@
       const card = document.createElement('div');
       card.className = 'note-card';
       if (note.id === state.activeNoteId) card.classList.add('active');
-      card.draggable = !note.trashed;
+      card.draggable = true;
       card.tabIndex = 0;
 
       const nb = state.notebooks.find((n) => n.id === note.notebookId);
@@ -484,6 +515,11 @@
         openNote(note.id);
       });
 
+      card.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        openNoteInPopout(note.id);
+      });
+
       card.addEventListener('dragstart', (e) => {
         e.dataTransfer.setData('application/x-en-note', note.id);
         e.dataTransfer.effectAllowed = 'move';
@@ -494,11 +530,14 @@
         const isStarred = state.shortcuts.some((s) => s.type === 'note' && s.id === note.id);
         if (note.trashed) {
           showContextMenu(e.clientX, e.clientY, [
+            { label: '在新視窗開啟', action: () => openNoteInPopout(note.id) },
+            { sep: true },
             { label: '還原記事', action: () => restoreNote(note.id) },
             { label: '永久刪除', danger: true, action: () => permanentlyDeleteNote(note.id) }
           ]);
         } else {
           showContextMenu(e.clientX, e.clientY, [
+            { label: '在新視窗編輯', action: () => openNoteInPopout(note.id) },
             { label: isStarred ? '從捷徑移除' : '加入捷徑', action: () => toggleShortcut('note', note.id) },
             { label: '切換格式 (HTML ↔ MD)', action: () => openNote(note.id).then(() => switchActiveNoteFormat()) },
             { sep: true },
@@ -563,6 +602,9 @@
     $('editorContainer').classList.remove('hidden');
 
     $('noteTitleInput').value = note.title || '';
+    if (IS_POPOUT) {
+      document.title = `${note.title || '未命名記事'} - Evernote Legacy Note`;
+    }
     $('noteDateDisplay').textContent = formatDateTime(note.updatedAt);
     $('noteFilePath').textContent = note.filePath || '';
     $('noteFilePath').title = note.filePath || '';
@@ -607,6 +649,7 @@
       $('mdEditorWrap').dataset.mode = 'preview';
     } else {
       $('htmlEditor').innerHTML = note.content || '';
+      updateToolbarFontState();
     }
   }
 
@@ -680,8 +723,13 @@
       }
       $('saveIndicator').textContent = '已儲存';
       setSyncStatus('ok', '本機檔案同步正常');
-      renderSidebar();
-      renderNoteList();
+      if (IS_POPOUT) {
+        document.title = `${updated.title || '未命名記事'} - Evernote Legacy Note`;
+      } else {
+        renderSidebar();
+        renderNoteList();
+      }
+      broadcastSync('note-updated', { noteId });
     } catch (err) {
       state.dirty = true;
       $('saveIndicator').textContent = '儲存失敗';
@@ -736,7 +784,7 @@
     await flushSave();
     const updated = await api(`/api/notes/${noteId}`, {
       method: 'PATCH',
-      body: { notebookId: targetNbId }
+      body: { notebookId: targetNbId, trashed: false }
     });
     const idx = state.notes.findIndex((n) => n.id === noteId);
     if (idx >= 0) {
@@ -751,20 +799,172 @@
     renderNoteList();
   }
 
+  function hasDraggedFiles(e) {
+    return e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  }
+
+  function bindNotebookDropTarget(el, notebookId) {
+    el.addEventListener('dragover', (e) => {
+      const isInternalNote = e.dataTransfer.types.includes('application/x-en-note');
+      const isExternalFile = hasDraggedFiles(e);
+      if (isInternalNote || isExternalFile) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = isExternalFile ? 'copy' : 'move';
+        el.classList.add('drag-over');
+      }
+    });
+    el.addEventListener('dragleave', (e) => {
+      if (!el.contains(e.relatedTarget)) {
+        el.classList.remove('drag-over');
+      }
+    });
+    el.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      el.classList.remove('drag-over');
+      const noteId = e.dataTransfer.getData('application/x-en-note');
+      if (noteId) {
+        await moveNoteToNotebook(noteId, notebookId);
+        return;
+      }
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        await importDroppedFilesToNotebook(Array.from(e.dataTransfer.files), notebookId);
+      }
+    });
+  }
+
+  function escapeHtmlText(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function readFileAsText(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(reader.error || new Error('讀取檔案失敗'));
+      reader.readAsText(file, 'utf-8');
+    });
+  }
+
+  function readFileAsDataURL(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(reader.error || new Error('讀取圖片失敗'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function importDroppedFilesToNotebook(files, notebookId) {
+    await flushSave();
+    const mdExts = new Set(['.md', '.markdown']);
+    const htmlExts = new Set(['.html', '.htm']);
+    const imgExts = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp']);
+    const textExts = new Set([
+      '.txt', '.log', '.csv', '.json', '.xml', '.ini', '.cfg', '.conf',
+      '.yaml', '.yml', '.js', '.ts', '.jsx', '.tsx', '.css', '.py',
+      '.c', '.h', '.cpp', '.hpp', '.java', '.go', '.rs', '.sh', '.bat', '.ps1', '.sql'
+    ]);
+
+    const imported = [];
+    const skipped = [];
+    setSyncStatus('saving', '正在匯入檔案...');
+
+    for (const file of files) {
+      const name = file.name || '未命名檔案';
+      const dotIdx = name.lastIndexOf('.');
+      const ext = dotIdx >= 0 ? name.slice(dotIdx).toLowerCase() : '';
+      const baseTitle = dotIdx > 0 ? name.slice(0, dotIdx) : name;
+
+      try {
+        let format = 'html';
+        let content = '';
+
+        if (mdExts.has(ext)) {
+          format = 'md';
+          content = await readFileAsText(file);
+        } else if (htmlExts.has(ext)) {
+          format = 'html';
+          content = await readFileAsText(file);
+        } else if (imgExts.has(ext) || (file.type && file.type.startsWith('image/'))) {
+          if (file.size > 15 * 1024 * 1024) {
+            skipped.push(`${name}（圖片超過 15MB）`);
+            continue;
+          }
+          format = 'html';
+          const dataUrl = await readFileAsDataURL(file);
+          content = `<p><img src="${dataUrl}" alt="${escapeHtmlText(baseTitle)}" style="max-width: 100%; height: auto;"></p>`;
+        } else if (textExts.has(ext) || (file.type && file.type.startsWith('text/'))) {
+          format = 'html';
+          const raw = await readFileAsText(file);
+          const lines = raw.replace(/\r\n/g, '\n').split('\n');
+          content = lines
+            .map((line) => (line ? `<div>${escapeHtmlText(line)}</div>` : '<div><br></div>'))
+            .join('');
+        } else {
+          skipped.push(name);
+          continue;
+        }
+
+        const created = await api('/api/notes', {
+          method: 'POST',
+          body: {
+            title: baseTitle,
+            notebookId,
+            format,
+            content
+          }
+        });
+        const { content: _c, filePath: _fp, ...summary } = created;
+        state.notes.unshift(summary);
+        imported.push(created);
+      } catch (err) {
+        console.error('Import failed:', name, err);
+        skipped.push(`${name}（讀取失敗）`);
+      }
+    }
+
+    if (imported.length > 0) {
+      const last = imported[imported.length - 1];
+      state.view = { type: 'notebook', id: notebookId };
+      state.activeNoteId = last.id;
+      state.activeNote = last;
+      renderSidebar();
+      renderNoteList();
+      renderEditor();
+      setSyncStatus('ok', `已匯入 ${imported.length} 個檔案`);
+    } else {
+      setSyncStatus('ok', '本機檔案同步正常');
+    }
+
+    if (skipped.length > 0) {
+      alert(
+        `以下檔案無法匯入（目前支援 .md、.html、.txt、程式碼文字檔與圖片）：\n• ${skipped.join('\n• ')}`
+      );
+    }
+  }
+
   async function trashNote(noteId) {
     await flushSave();
     await api(`/api/notes/${noteId}`, { method: 'PATCH', body: { trashed: true } });
+    broadcastSync('state-changed', { noteId });
     await loadState(false);
   }
 
   async function restoreNote(noteId) {
     await api(`/api/notes/${noteId}`, { method: 'PATCH', body: { trashed: false } });
+    broadcastSync('state-changed', { noteId });
     await loadState(false);
   }
 
   async function permanentlyDeleteNote(noteId) {
     if (!confirm('確定要永久刪除此記事與其實體檔案嗎？此操作無法復原。')) return;
     await api(`/api/notes/${noteId}`, { method: 'DELETE' });
+    broadcastSync('state-changed', { noteId });
     await loadState(false);
   }
 
@@ -888,10 +1088,10 @@
     ].join('');
 
     openModal({
-      title: '新增記事本',
+      title: '新增筆記本',
       html: `
         <div class="modal-field">
-          <label>記事本名稱</label>
+          <label>筆記本名稱</label>
           <input type="text" id="mNbName" placeholder="例如：Linux Driver、AI..." />
         </div>
         <div class="modal-field">
@@ -913,7 +1113,7 @@
 
   function promptCreateStack() {
     openModal({
-      title: '新增記事本堆疊（Stack）',
+      title: '新增筆記本堆疊（Stack）',
       html: `
         <div class="modal-field">
           <label>堆疊名稱</label>
@@ -951,7 +1151,7 @@
 
   function promptRenameNotebook(nb) {
     openModal({
-      title: '重新命名記事本',
+      title: '重新命名筆記本',
       html: `
         <div class="modal-field">
           <label>新名稱</label>
@@ -998,8 +1198,8 @@
   async function deleteNotebook(nb) {
     const count = getNotebookNoteCount(nb.id);
     const msg = count > 0
-      ? `確定要刪除記事本「${nb.name}」嗎？裡面的 ${count} 則記事將會移至垃圾桶。`
-      : `確定要刪除空的記事本「${nb.name}」嗎？`;
+      ? `確定要刪除筆記本「${nb.name}」嗎？裡面的 ${count} 則記事將會移至垃圾桶。`
+      : `確定要刪除空的筆記本「${nb.name}」嗎？`;
     if (!confirm(msg)) return;
     await api(`/api/notebooks/${nb.id}`, { method: 'DELETE' });
     if (state.view.type === 'notebook' && state.view.id === nb.id) {
@@ -1027,7 +1227,7 @@
   }
 
   async function deleteStack(stack) {
-    if (!confirm(`確定要解散堆疊「${stack.name}」嗎？裡面的子記事本與記事都會保留並移回最上層。`)) return;
+    if (!confirm(`確定要解散堆疊「${stack.name}」嗎？裡面的子筆記本與記事都會保留並移回最上層。`)) return;
     await api(`/api/stacks/${stack.id}`, { method: 'DELETE' });
     if (state.view.type === 'stack' && state.view.id === stack.id) {
       state.view = { type: 'all', id: null };
@@ -1442,6 +1642,7 @@
   }
 
   function initSplitters() {
+    if (IS_POPOUT) return;
     const savedSidebar = Number(localStorage.getItem('en_sidebar_width'));
     const savedList = Number(localStorage.getItem('en_notelist_width'));
     applyLayoutWidths(savedSidebar, savedList);
@@ -1510,10 +1711,6 @@
     });
 
     $('btnNewNotebook').addEventListener('click', () => promptCreateNotebook());
-    $('btnQuickAddNb').addEventListener('click', (e) => {
-      e.stopPropagation();
-      promptCreateNotebook();
-    });
     $('btnNewStack').addEventListener('click', () => promptCreateStack());
 
     $('btnRescan').addEventListener('click', async () => {
@@ -1536,8 +1733,8 @@
         hdr.addEventListener('contextmenu', (e) => {
           e.preventDefault();
           showContextMenu(e.clientX, e.clientY, [
-            { label: '新增記事本', action: () => promptCreateNotebook() },
-            { label: '新增記事本堆疊', action: () => promptCreateStack() }
+            { label: '新增筆記本', action: () => promptCreateNotebook() },
+            { label: '新增筆記本堆疊', action: () => promptCreateStack() }
           ]);
         });
       }
@@ -1576,8 +1773,61 @@
     });
     $('btnEmptyTrash').addEventListener('click', emptyTrash);
 
+    // Prevent browser from navigating away when dropping external files anywhere on window
+    window.addEventListener('dragover', (e) => {
+      if (hasDraggedFiles(e)) {
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('drop', (e) => {
+      if (hasDraggedFiles(e)) {
+        e.preventDefault();
+      }
+    });
+
+    // Also allow dropping external files onto the middle note list pane into current notebook
+    const notelistPane = $('notelistPane');
+    notelistPane.addEventListener('dragover', (e) => {
+      if (!hasDraggedFiles(e)) return;
+      if (state.view.type === 'trash') return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'copy';
+      notelistPane.classList.add('drag-over');
+    });
+    notelistPane.addEventListener('dragleave', (e) => {
+      if (!notelistPane.contains(e.relatedTarget)) {
+        notelistPane.classList.remove('drag-over');
+      }
+    });
+    notelistPane.addEventListener('drop', async (e) => {
+      if (!hasDraggedFiles(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      notelistPane.classList.remove('drag-over');
+      if (state.view.type === 'trash') return;
+      let targetNbId = null;
+      if (state.view.type === 'notebook') {
+        targetNbId = state.view.id;
+      } else if (state.view.type === 'stack') {
+        const firstChild = state.notebooks.find((n) => n.stackId === state.view.id);
+        targetNbId = firstChild ? firstChild.id : null;
+      }
+      if (!targetNbId && state.notebooks.length > 0) {
+        targetNbId = state.notebooks[0].id;
+      }
+      if (targetNbId && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        await importDroppedFilesToNotebook(Array.from(e.dataTransfer.files), targetNbId);
+      }
+    });
+
     // Editor inputs
-    $('noteTitleInput').addEventListener('input', () => scheduleSave());
+    $('noteTitleInput').addEventListener('input', () => {
+      if (IS_POPOUT) {
+        document.title = `${$('noteTitleInput').value.trim() || '未命名記事'} - Evernote Legacy Note`;
+      }
+      scheduleSave();
+    });
     $('noteNotebookSelect').addEventListener('change', () => scheduleSave(true));
 
     $('btnStarNote').addEventListener('click', () => {
@@ -1595,12 +1845,27 @@
     // HTML editor events
     const htmlEd = $('htmlEditor');
     htmlEd.addEventListener('input', () => scheduleSave());
-    htmlEd.addEventListener('mouseup', saveHtmlSelection);
-    htmlEd.addEventListener('keyup', saveHtmlSelection);
+    htmlEd.addEventListener('mouseup', () => {
+      saveHtmlSelection();
+      updateToolbarFontState();
+    });
+    htmlEd.addEventListener('keyup', () => {
+      saveHtmlSelection();
+      updateToolbarFontState();
+    });
+    htmlEd.addEventListener('focus', updateToolbarFontState);
     htmlEd.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         e.preventDefault();
         document.execCommand('insertHTML', false, '&nbsp;&nbsp;&nbsp;&nbsp;');
+      }
+    });
+
+    document.addEventListener('selectionchange', () => {
+      if (!state.activeNote || state.activeNote.format !== 'html') return;
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && htmlEd.contains(sel.anchorNode)) {
+        updateToolbarFontState();
       }
     });
 
@@ -1651,21 +1916,23 @@
     });
 
     $('tbFontFamily').addEventListener('change', (e) => {
-      if (!e.target.value) return;
+      const val = e.target.value;
+      if (!val) return;
       $('htmlEditor').focus();
       restoreHtmlSelection();
-      document.execCommand('fontName', false, e.target.value);
+      document.execCommand('fontName', false, val);
+      saveHtmlSelection();
+      updateToolbarFontState();
       scheduleSave();
-      e.target.value = '';
     });
 
     $('tbFontSize').addEventListener('change', (e) => {
-      if (!e.target.value) return;
-      $('htmlEditor').focus();
-      restoreHtmlSelection();
-      document.execCommand('fontSize', false, e.target.value);
+      const pt = Number(e.target.value);
+      if (!pt) return;
+      applyHtmlFontSizePt(pt);
+      saveHtmlSelection();
+      updateToolbarFontState();
       scheduleSave();
-      e.target.value = '';
     });
 
     document.querySelectorAll('.seg-btn').forEach((btn) => {
@@ -1722,12 +1989,153 @@
       }
     });
 
+    // Cross-window real-time sync (between main window and pop-out editor windows)
+    if (syncChannel) {
+      syncChannel.addEventListener('message', async (e) => {
+        const msg = e.data;
+        if (!msg || msg.senderId === WINDOW_ID) return;
+        if (msg.type === 'note-updated' || msg.type === 'state-changed') {
+          const data = await api('/api/state').catch(() => null);
+          if (!data) return;
+          state.stacks = data.stacks || [];
+          state.notebooks = data.notebooks || [];
+          state.shortcuts = data.shortcuts || [];
+          state.notes = data.notes || [];
+          if (!IS_POPOUT) {
+            renderSidebar();
+            renderNoteList();
+          }
+          if (state.activeNoteId && msg.noteId === state.activeNoteId && !state.dirty) {
+            const stillExists = state.notes.some((n) => n.id === state.activeNoteId);
+            if (stillExists) {
+              await openNote(state.activeNoteId, true);
+            } else {
+              clearEditor();
+            }
+          }
+        }
+      });
+    }
+
     window.addEventListener('beforeunload', () => {
       if (state.dirty && state.activeNote) {
         // Best-effort beacon save on tab close
         navigator.sendBeacon?.(`/api/notes/${state.activeNote.id}`);
       }
     });
+  }
+
+  // --- Toolbar Font & Size Real-time Sync (HTML Editor) ---
+  function applyHtmlFontSizePt(pt) {
+    const htmlEd = $('htmlEditor');
+    htmlEd.focus();
+    restoreHtmlSelection();
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !htmlEd.contains(sel.anchorNode)) return;
+
+    if (sel.isCollapsed) {
+      const span = document.createElement('span');
+      span.style.fontSize = `${pt}pt`;
+      span.appendChild(document.createTextNode('\u200B'));
+      const range = sel.getRangeAt(0);
+      range.insertNode(span);
+      const nextRange = document.createRange();
+      nextRange.setStart(span.firstChild, 1);
+      nextRange.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(nextRange);
+      return;
+    }
+
+    document.execCommand('fontSize', false, '7');
+    const fonts = htmlEd.querySelectorAll('font[size="7"]');
+    const createdSpans = [];
+    fonts.forEach((f) => {
+      const span = document.createElement('span');
+      span.style.fontSize = `${pt}pt`;
+      while (f.firstChild) {
+        span.appendChild(f.firstChild);
+      }
+      f.replaceWith(span);
+      createdSpans.push(span);
+    });
+    if (createdSpans.length > 0) {
+      const range = document.createRange();
+      range.setStartBefore(createdSpans[0]);
+      range.setEndAfter(createdSpans[createdSpans.length - 1]);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  }
+
+  function setSelectDynamicValue(selectEl, value, label) {
+    // Remove any previously added custom option
+    const oldCustom = selectEl.querySelector('option[data-custom="1"]');
+    if (oldCustom) oldCustom.remove();
+
+    const matched = Array.from(selectEl.options).find((opt) => opt.value === value);
+    if (matched) {
+      selectEl.value = value;
+    } else {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = label || value;
+      opt.dataset.custom = '1';
+      selectEl.appendChild(opt);
+      selectEl.value = value;
+    }
+  }
+
+  function updateToolbarFontState() {
+    if (!state.activeNote || state.activeNote.format !== 'html') return;
+    const htmlEd = $('htmlEditor');
+    let targetEl = htmlEd;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && htmlEd.contains(sel.anchorNode)) {
+      let node = sel.anchorNode;
+      if (node.nodeType === Node.TEXT_NODE) {
+        node = node.parentElement;
+      }
+      if (node && htmlEd.contains(node)) {
+        targetEl = node;
+      }
+    }
+
+    const cs = window.getComputedStyle(targetEl);
+
+    // 1. Font size in pt
+    const px = parseFloat(cs.fontSize) || 14.67;
+    const pt = Math.max(6, Math.round((px * 72) / 96));
+    setSelectDynamicValue($('tbFontSize'), String(pt), String(pt));
+
+    // 2. Font family
+    const rawFamily = (cs.fontFamily || '').split(',')[0].replace(/['"]/g, '').trim();
+    const lower = rawFamily.toLowerCase();
+    const fontSelect = $('tbFontFamily');
+    let matchedVal = null;
+    if (lower.includes('jhenghei') || lower.includes('微軟正黑體')) {
+      matchedVal = "'Microsoft JhengHei', sans-serif";
+    } else if (lower.includes('pmingliu') || lower.includes('新細明體')) {
+      matchedVal = "'PMingLiU', serif";
+    } else if (lower.includes('dfkai') || lower.includes('標楷體')) {
+      matchedVal = "'DFKai-SB', serif";
+    } else if (lower.includes('segoe ui')) {
+      matchedVal = "'Segoe UI', sans-serif";
+    } else if (lower === 'arial') {
+      matchedVal = 'Arial, sans-serif';
+    } else if (lower.includes('consolas') || lower.includes('courier')) {
+      matchedVal = "Consolas, 'Courier New', monospace";
+    } else if (lower === 'georgia') {
+      matchedVal = 'Georgia, serif';
+    } else if (lower.includes('times new roman')) {
+      matchedVal = "'Times New Roman', serif";
+    }
+
+    if (matchedVal) {
+      setSelectDynamicValue(fontSelect, matchedVal, rawFamily);
+    } else if (rawFamily) {
+      setSelectDynamicValue(fontSelect, rawFamily, rawFamily);
+    }
   }
 
   // --- Init ---

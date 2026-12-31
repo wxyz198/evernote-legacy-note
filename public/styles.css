@@ -35,6 +35,23 @@ html, body {
   display: none !important;
 }
 
+/* Pop-out Single Note Editor Window */
+body.popout-mode .topbar,
+body.popout-mode .sidebar,
+body.popout-mode .notelist-pane,
+body.popout-mode .splitter {
+  display: none !important;
+}
+
+body.popout-mode .workspace {
+  height: 100vh;
+}
+
+body.popout-mode .editor-pane {
+  flex: 1;
+  width: 100%;
+}
+
 /* Top Bar */
 .topbar {
   height: 36px;
@@ -262,12 +279,22 @@ html, body {
 }
 
 .caret {
-  display: inline-block;
-  width: 12px;
-  font-size: 10px;
-  color: #999;
-  text-align: center;
-  transition: transform 0.12s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  font-size: 16px;
+  line-height: 1;
+  color: #b5b5b5;
+  border-radius: 3px;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.caret:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .caret.closed {
@@ -347,16 +374,22 @@ html, body {
   outline: 1px dashed var(--evernote-green);
 }
 
+.notelist-pane.drag-over {
+  background: #eef9f2;
+  outline: 2px dashed var(--evernote-green);
+  outline-offset: -4px;
+}
+
 /* Evernote Legacy Notebook & Stack Tree */
 .nb-item {
-  padding-left: 34px;
+  padding-left: 38px;
 }
 
 .stack-header {
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 12px 4px 20px;
+  padding: 4px 12px 4px 15px;
   color: #e0e0e0;
   cursor: pointer;
   font-size: 13.5px;
@@ -380,7 +413,7 @@ html, body {
 }
 
 .stack-children .nb-item {
-  padding-left: 46px;
+  padding-left: 50px;
 }
 
 .sidebar-footer {
@@ -806,8 +839,12 @@ html, body {
   font-family: inherit;
 }
 
+.tb-font {
+  min-width: 112px;
+}
+
 .tb-size {
-  width: 64px;
+  width: 58px;
 }
 
 .tb-btn {
@@ -993,7 +1030,8 @@ html, body {
 .html-editor {
   min-height: 100%;
   outline: none;
-  font-size: 14.5px;
+  font-family: "Microsoft JhengHei", "Segoe UI", -apple-system, sans-serif;
+  font-size: 11pt;
   line-height: 1.7;
   color: #222;
 }

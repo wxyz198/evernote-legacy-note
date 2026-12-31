@@ -21,7 +21,7 @@
         <button class="top-btn" id="btnNewHtml" title="新增 HTML 富文本記事 (Ctrl+N)">+ 新增 HTML</button>
         <button class="top-btn" id="btnNewMd" title="新增 Markdown 記事">+ 新增 Markdown</button>
         <span class="top-sep"></span>
-        <button class="top-btn" id="btnNewNotebook">+ 新增記事本</button>
+        <button class="top-btn" id="btnNewNotebook">+ 新增筆記本</button>
         <button class="top-btn" id="btnNewStack">+ 新增堆疊</button>
         <span class="top-sep"></span>
         <button class="top-btn" id="btnRescan" title="重新掃描 notes 資料夾中的實體 .md / .html 檔案">↻ 同步資料夾</button>
@@ -67,8 +67,7 @@
           <div class="nav-section-header" data-toggle="notebooks">
             <span class="caret open" id="caretNotebooks">▾</span>
             <span class="nav-icon">◫</span>
-            <span class="nav-label">記事本</span>
-            <button class="nav-inline-btn" id="btnQuickAddNb" title="新增記事本">+</button>
+            <span class="nav-label">筆記本</span>
           </div>
           <div class="nav-section-body" id="notebooksTree"></div>
         </div>
@@ -144,7 +143,7 @@
         <!-- Note Meta Row (Notebook, Date) -->
         <div class="editor-meta">
           <div class="meta-left">
-            <select class="notebook-select" id="noteNotebookSelect" title="所屬記事本"></select>
+            <select class="notebook-select" id="noteNotebookSelect" title="所屬筆記本"></select>
           </div>
           <div class="meta-right">
             <span class="note-date" id="noteDateDisplay"></span>
@@ -154,20 +153,29 @@
         <!-- Formatting Toolbar (Works for HTML & Markdown!) -->
         <div class="editor-toolbar" id="editorToolbar">
           <div class="toolbar-group">
-            <select class="tb-select" id="tbFontFamily" title="字型 (HTML 模式)">
-              <option value="">預設字型</option>
+            <select class="tb-select tb-font" id="tbFontFamily" title="字型 (HTML 模式)">
               <option value="'Microsoft JhengHei', sans-serif">微軟正黑體</option>
-              <option value="Consolas, monospace">Consolas 等寬</option>
+              <option value="'PMingLiU', serif">新細明體</option>
+              <option value="'DFKai-SB', serif">標楷體</option>
+              <option value="'Segoe UI', sans-serif">Segoe UI</option>
               <option value="Arial, sans-serif">Arial</option>
+              <option value="Consolas, 'Courier New', monospace">Consolas</option>
               <option value="Georgia, serif">Georgia</option>
+              <option value="'Times New Roman', serif">Times New Roman</option>
             </select>
-            <select class="tb-select tb-size" id="tbFontSize" title="字體大小 (HTML 模式)">
-              <option value="">大小</option>
-              <option value="2">13px</option>
-              <option value="3">16px</option>
-              <option value="4">18px</option>
-              <option value="5">24px</option>
-              <option value="6">32px</option>
+            <select class="tb-select tb-size" id="tbFontSize" title="字體大小 pt (HTML 模式)">
+              <option value="8">8</option>
+              <option value="9">9</option>
+              <option value="10">10</option>
+              <option value="11">11</option>
+              <option value="12">12</option>
+              <option value="14">14</option>
+              <option value="16">16</option>
+              <option value="18">18</option>
+              <option value="20">20</option>
+              <option value="24">24</option>
+              <option value="28">28</option>
+              <option value="36">36</option>
             </select>
           </div>
 
@@ -227,7 +235,6 @@
             <button class="tb-btn" data-cmd="checkbox" title="待辦核取方塊">☑</button>
             <button class="tb-btn" data-cmd="hr" title="分隔線">—</button>
             <button class="tb-btn" data-cmd="link" title="插入連結">🔗</button>
-            <button class="tb-btn" data-cmd="clear" title="清除格式">Tx</button>
           </div>
         </div>
 

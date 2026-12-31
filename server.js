@@ -206,13 +206,13 @@ function createStarterWorkspace() {
   };
 
   const welcomeHtml = `<p>歡迎使用 <b style="color: #2dbe60;">Evernote Legacy 風格本地筆記</b>！</p>
-<p>這個筆記軟體專為喜愛 <b>Evernote Legacy 左側記事本與堆疊分類方式</b> 的使用者設計，所有筆記皆以實體 <code>.html</code> 與 <code>.md</code> 檔案儲存在 <code>D:\\Quota\\Evernote Legacy\\notes\\</code> 資料夾中。</p>
+<p>這個筆記軟體專為喜愛 <b>Evernote Legacy 左側筆記本與堆疊分類方式</b> 的使用者設計，所有筆記皆以實體 <code>.html</code> 與 <code>.md</code> 檔案儲存在 <code>D:\\Quota\\Evernote Legacy\\notes\\</code> 資料夾中。</p>
 <h3>主要特色</h3>
 <ul>
-  <li><span style="color: #1565c0;"><b>記事本與堆疊（Stack）管理</b></span>：在左側「記事本」區可自由建立記事本、堆疊，支援右鍵選單與拖曳分類。</li>
+  <li><span style="color: #1565c0;"><b>筆記本與堆疊（Stack）管理</b></span>：在左側「筆記本」區可自由建立筆記本、堆疊，支援右鍵選單與拖曳分類。</li>
   <li><span style="color: #e53935;"><b>文字顏色與螢光標記</b></span>：無論是 HTML 或 Markdown 模式，都可以直接選取文字套用各種字體顏色與底色。</li>
   <li><span style="color: #2e7d32;"><b>雙格式支援（HTML / Markdown）</b></span>：自由建立富文本 HTML 記事，或即時預覽的 Markdown 記事。</li>
-  <li><span style="color: #7b1fa2;"><b>實體檔案儲存</b></span>：資料夾結構對應你的記事本與堆疊，備份、搜尋、用其他工具開啟都完全沒問題。</li>
+  <li><span style="color: #7b1fa2;"><b>實體檔案儲存</b></span>：資料夾結構對應你的筆記本與堆疊，備份、搜尋、用其他工具開啟都完全沒問題。</li>
 </ul>`;
 
   const gitMd = `# Git 常用指令速查
@@ -237,7 +237,7 @@ git diff .             # 查詢目前目錄與 repo 的差異
 `;
 
   const specHtml = `<p>這是一則放在 <b style="color: #1565c0;">技術文件堆疊 → 硬體規格</b> 裡的範例筆記。</p>
-<p>你可以試著在左側點擊「技術文件堆疊」旁的三角形展開或收合子記事本，或在記事本上按右鍵將它移入／移出堆疊。</p>`;
+<p>你可以試著在左側點擊「技術文件堆疊」旁的三角形展開或收合子筆記本，或在筆記本上按右鍵將它移入／移出堆疊。</p>`;
 
   const starterNotes = [
     {
@@ -587,7 +587,7 @@ async function handleApi(req, res, urlObj) {
   if (method === 'POST' && pathname === '/api/notebooks') {
     const { name, stackId } = await readJsonBody(req);
     const trimmed = String(name || '').trim();
-    if (!trimmed) return sendJson(res, 400, { error: '記事本名稱不能為空' });
+    if (!trimmed) return sendJson(res, 400, { error: '筆記本名稱不能為空' });
     const nb = { id: generateId('nb'), name: trimmed, stackId: stackId || null };
     meta.notebooks.push(nb);
     ensureDir(getNotebookDir(meta, nb.id));
@@ -599,7 +599,7 @@ async function handleApi(req, res, urlObj) {
   if (nbMatch) {
     const nbId = decodeURIComponent(nbMatch[1]);
     const nb = meta.notebooks.find((n) => n.id === nbId);
-    if (!nb) return sendJson(res, 404, { error: '找不到記事本' });
+    if (!nb) return sendJson(res, 404, { error: '找不到筆記本' });
 
     if (method === 'PATCH') {
       const body = await readJsonBody(req);
@@ -665,7 +665,8 @@ async function handleApi(req, res, urlObj) {
     }
     const format = body.format === 'md' ? 'md' : 'html';
     const title = String(body.title || '未命名記事').trim() || '未命名記事';
-    const content = typeof body.content === 'string' ? body.content : '';
+    const rawContent = typeof body.content === 'string' ? body.content : '';
+    const content = format === 'html' ? extractHtmlBody(rawContent) : rawContent;
     const now = new Date().toISOString();
     const dir = getNotebookDir(meta, notebookId);
     ensureDir(dir);
