@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evernote Legacy Note</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+  <link rel="icon" type="image/png" sizes="256x256" href="/favicon.png?v=2" />
+  <link rel="shortcut icon" href="/favicon.ico?v=2" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="app-brand">
+        <img src="/favicon.svg?v=2" alt="" class="brand-icon" />
+        Evernote Legacy Note
+      </span>
+      <div class="topbar-actions">
+        <button class="top-btn" id="btnNewHtml" title="新增 HTML 富文本記事 (Ctrl+N)">+ 新增 HTML</button>
+        <button class="top-btn" id="btnNewMd" title="新增 Markdown 記事">+ 新增 Markdown</button>
+        <span class="top-sep"></span>
+        <button class="top-btn" id="btnNewNotebook">+ 新增記事本</button>
+        <button class="top-btn" id="btnNewStack">+ 新增堆疊</button>
+        <span class="top-sep"></span>
+        <button class="top-btn" id="btnRescan" title="重新掃描 notes 資料夾中的實體 .md / .html 檔案">↻ 同步資料夾</button>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="sync-status" id="syncStatus" title="所有變更會即時寫入本機實體檔案">
+        <span class="status-dot ok"></span>
+        <span id="syncStatusText">本機檔案同步正常</span>
+      </span>
+    </div>
+  </header>
+
+  <!-- Main 3-Pane Workspace -->
+  <div class="workspace">
+    <!-- Left Sidebar (Evernote Legacy Dark) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-create-wrap">
+        <button class="btn-new-note" id="btnSidebarNewNote">
+          <span class="plus-badge">+</span>
+          <span>新增記事</span>
+        </button>
+        <button class="btn-new-note-menu" id="btnSidebarNewMenu" title="選擇記事格式">▾</button>
+        <div class="dropdown-menu hidden" id="newNoteDropdown">
+          <div class="dropdown-item" data-format="html">📄 新增 HTML 富文本記事</div>
+          <div class="dropdown-item" data-format="md">📝 新增 Markdown (.md) 記事</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <!-- Shortcuts -->
+        <div class="nav-section">
+          <div class="nav-section-header" data-toggle="shortcuts">
+            <span class="caret open" id="caretShortcuts">▾</span>
+            <span class="nav-icon">★</span>
+            <span class="nav-label">捷徑</span>
+          </div>
+          <div class="nav-section-body" id="shortcutsList"></div>
+        </div>
+
+        <!-- All Notes -->
+        <div class="nav-item nav-top-item" id="navAllNotes" data-view="all">
+          <span class="nav-icon">▤</span>
+          <span class="nav-label">所有記事</span>
+          <span class="nav-count" id="allNotesCount">(0)</span>
+        </div>
+
+        <!-- Notebooks & Stacks -->
+        <div class="nav-section">
+          <div class="nav-section-header" data-toggle="notebooks">
+            <span class="caret open" id="caretNotebooks">▾</span>
+            <span class="nav-icon">◫</span>
+            <span class="nav-label">記事本</span>
+            <button class="nav-inline-btn" id="btnQuickAddNb" title="新增記事本">+</button>
+          </div>
+          <div class="nav-section-body" id="notebooksTree"></div>
+        </div>
+
+        <!-- Tags -->
+        <div class="nav-section">
+          <div class="nav-section-header" data-toggle="tags">
+            <span class="caret open" id="caretTags">▾</span>
+            <span class="nav-icon">⚑</span>
+            <span class="nav-label">標籤</span>
+          </div>
+          <div class="nav-section-body" id="tagsList"></div>
+        </div>
+
+        <!-- Trash -->
+        <div class="nav-item nav-top-item" id="navTrash" data-view="trash">
+          <span class="nav-icon">🗑</span>
+          <span class="nav-label">垃圾桶</span>
+          <span class="nav-count" id="trashCount">(0)</span>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer" id="notesDirHint" title="">
+        本地資料夾：notes/
+      </div>
+    </aside>
+
+    <div class="splitter" id="splitter1"></div>
+
+    <!-- Middle Pane: Note List -->
+    <section class="notelist-pane" id="notelistPane">
+      <div class="notelist-header">
+        <div class="notelist-title-row">
+          <h2 class="notelist-title" id="currentViewTitle">所有記事</h2>
+          <div class="notelist-header-actions">
+            <button class="icon-btn hidden" id="btnEmptyTrash" title="清空垃圾桶">清空</button>
+          </div>
+        </div>
+        <div class="notelist-sub-row">
+          <span class="notelist-count" id="noteListCount">0 則記事</span>
+          <select class="sort-select" id="sortSelect" title="排序方式">
+            <option value="updatedDesc">更新時間 (新→舊)</option>
+            <option value="createdDesc">建立時間 (新→舊)</option>
+            <option value="titleAsc">標題 (A→Z)</option>
+          </select>
+        </div>
+        <div class="search-box">
+          <input type="text" id="searchInput" placeholder="搜尋記事標題、內容或標籤..." autocomplete="off" />
+          <button class="search-clear hidden" id="btnClearSearch" title="清除搜尋">✕</button>
+        </div>
+      </div>
+      <div class="notelist-items" id="noteListItems"></div>
+    </section>
+
+    <div class="splitter" id="splitter2"></div>
+
+    <!-- Right Pane: Editor -->
+    <main class="editor-pane" id="editorPane">
+      <div class="editor-empty" id="editorEmpty">
+        <div class="empty-card">
+          <div class="empty-icon">◫</div>
+          <p>請從左側選擇一則記事，或點擊上方「新增記事」開始撰寫</p>
+          <div class="empty-actions">
+            <button class="primary-btn" id="btnEmptyNewHtml">+ 新增 HTML 記事</button>
+            <button class="secondary-btn" id="btnEmptyNewMd">+ 新增 Markdown 記事</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="editor-container hidden" id="editorContainer">
+        <!-- Note Title & Actions -->
+        <div class="editor-header">
+          <input type="text" class="note-title-input" id="noteTitleInput" placeholder="輸入記事標題..." />
+          <div class="editor-header-actions">
+            <button class="icon-btn" id="btnStarNote" title="加入／移除捷徑">☆</button>
+            <button class="format-badge" id="btnSwitchFormat" title="點擊切換 HTML / Markdown 格式">HTML</button>
+            <button class="icon-btn" id="btnExportNote" title="下載此記事檔案">⬇</button>
+            <button class="icon-btn danger" id="btnTrashNote" title="移至垃圾桶">🗑</button>
+            <button class="primary-btn small hidden" id="btnRestoreNote">還原記事</button>
+          </div>
+        </div>
+
+        <!-- Note Meta Row (Notebook, Tags, Date) -->
+        <div class="editor-meta">
+          <div class="meta-left">
+            <select class="notebook-select" id="noteNotebookSelect" title="所屬記事本"></select>
+            <div class="tags-editor" id="tagsEditor">
+              <div class="tag-chips" id="noteTagChips"></div>
+              <input type="text" class="tag-input" id="noteTagInput" placeholder="新增標籤..." />
+            </div>
+          </div>
+          <div class="meta-right">
+            <span class="note-date" id="noteDateDisplay"></span>
+          </div>
+        </div>
+
+        <!-- Formatting Toolbar (Works for HTML & Markdown!) -->
+        <div class="editor-toolbar" id="editorToolbar">
+          <div class="toolbar-group">
+            <select class="tb-select" id="tbFontFamily" title="字型 (HTML 模式)">
+              <option value="">預設字型</option>
+              <option value="'Microsoft JhengHei', sans-serif">微軟正黑體</option>
+              <option value="Consolas, monospace">Consolas 等寬</option>
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="Georgia, serif">Georgia</option>
+            </select>
+            <select class="tb-select tb-size" id="tbFontSize" title="字體大小 (HTML 模式)">
+              <option value="">大小</option>
+              <option value="2">13px</option>
+              <option value="3">16px</option>
+              <option value="4">18px</option>
+              <option value="5">24px</option>
+              <option value="6">32px</option>
+            </select>
+          </div>
+
+          <span class="tb-sep"></span>
+
+          <!-- Text Color & Highlight Color -->
+          <div class="toolbar-group color-group">
+            <div class="color-picker-wrap">
+              <button class="tb-btn color-btn" id="btnApplyTextColor" title="套用文字顏色">
+                <span class="color-letter">A</span>
+                <span class="color-bar" id="activeTextColorBar" style="background:#e53935;"></span>
+              </button>
+              <button class="tb-btn color-arrow" id="btnTextColorPalette" title="選擇文字顏色">▾</button>
+              <div class="color-popover hidden" id="textColorPopover">
+                <div class="popover-title">文字顏色</div>
+                <div class="color-swatches" id="textColorSwatches"></div>
+                <div class="popover-custom">
+                  <label>自訂：<input type="color" id="customTextColor" value="#e53935" /></label>
+                  <button class="mini-btn" id="btnResetTextColor">預設色</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="color-picker-wrap">
+              <button class="tb-btn color-btn" id="btnApplyBgColor" title="套用文字底色／螢光筆">
+                <span class="bg-letter">ab</span>
+                <span class="color-bar" id="activeBgColorBar" style="background:#fff59d;"></span>
+              </button>
+              <button class="tb-btn color-arrow" id="btnBgColorPalette" title="選擇文字底色">▾</button>
+              <div class="color-popover hidden" id="bgColorPopover">
+                <div class="popover-title">文字底色 / 螢光標記</div>
+                <div class="color-swatches" id="bgColorSwatches"></div>
+                <div class="popover-custom">
+                  <label>自訂：<input type="color" id="customBgColor" value="#fff59d" /></label>
+                  <button class="mini-btn" id="btnResetBgColor">清除底色</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <span class="tb-sep"></span>
+
+          <div class="toolbar-group">
+            <button class="tb-btn" data-cmd="bold" title="粗體 (Ctrl+B)"><b>B</b></button>
+            <button class="tb-btn" data-cmd="italic" title="斜體 (Ctrl+I)"><i>I</i></button>
+            <button class="tb-btn" data-cmd="underline" title="底線 (Ctrl+U)"><u>U</u></button>
+            <button class="tb-btn" data-cmd="strikethrough" title="刪除線"><s>S</s></button>
+            <button class="tb-btn" data-cmd="inlineCode" title="行內程式碼">&lt;/&gt;</button>
+            <button class="tb-btn" data-cmd="codeBlock" title="程式碼區塊">{}</button>
+          </div>
+
+          <span class="tb-sep"></span>
+
+          <div class="toolbar-group">
+            <button class="tb-btn" data-cmd="ul" title="項目符號清單">•≡</button>
+            <button class="tb-btn" data-cmd="ol" title="編號清單">1≡</button>
+            <button class="tb-btn" data-cmd="checkbox" title="待辦核取方塊">☑</button>
+            <button class="tb-btn" data-cmd="hr" title="分隔線">—</button>
+            <button class="tb-btn" data-cmd="link" title="插入連結">🔗</button>
+            <button class="tb-btn" data-cmd="clear" title="清除格式">Tx</button>
+          </div>
+        </div>
+
+        <!-- HTML Rich Text Editor -->
+        <div class="html-editor-wrap" id="htmlEditorWrap">
+          <div class="html-editor" id="htmlEditor" contenteditable="true" spellcheck="false"></div>
+        </div>
+
+        <!-- Markdown Editor (Fixed WYSIWYG Preview Mode) -->
+        <div class="md-editor-wrap hidden" id="mdEditorWrap" data-mode="preview">
+          <textarea class="md-textarea" id="mdTextarea" spellcheck="false"></textarea>
+          <div class="md-preview" id="mdPreview" contenteditable="true" spellcheck="false" data-placeholder="直接在此輸入或編輯內容..."></div>
+        </div>
+
+        <!-- Footer Status Bar -->
+        <div class="editor-footer">
+          <span class="file-path-display" id="noteFilePath"></span>
+          <span class="save-indicator" id="saveIndicator">已儲存</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Context Menu -->
+  <div class="context-menu hidden" id="contextMenu"></div>
+
+  <!-- Modal Dialog -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalTitle">標題</h3>
+        <button class="icon-btn" id="modalClose">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer">
+        <button class="secondary-btn" id="modalCancel">取消</button>
+        <button class="primary-btn" id="modalConfirm">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="markdown.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

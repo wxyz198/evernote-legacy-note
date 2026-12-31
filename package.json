@@ -1,0 +1,9 @@
+{
+  "name": "evernote-legacy-note",
+  "version": "1.0.0",
+  "description": "Evernote Legacy style local note app supporting HTML & Markdown with text colors and physical file storage",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="rainbowBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="35%" stop-color="#8b5cf6"/>
+      <stop offset="70%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+  </defs>
+  <!-- Vibrant Rainbow Circle Badge -->
+  <circle cx="128" cy="128" r="122" fill="url(#rainbowBg)"/>
+  <circle cx="128" cy="128" r="115" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="4.5"/>
+
+  <!-- Folded Ear Corner -->
+  <path d="M92 62 L62 92 L92 92 Z" fill="#fce7f3"/>
+
+  <!-- Elephant Head & Curled Trunk Silhouette -->
+  <path d="
+    M98 60
+    C120 56, 152 58, 174 76
+    C192 92, 196 128, 190 164
+    C185 194, 166 206, 144 204
+    C122 202, 114 186, 122 172
+    C128 162, 142 162, 146 172
+    C148 178, 142 182, 138 180
+    C136 186, 146 190, 154 186
+    C168 180, 168 162, 166 148
+    C152 154, 130 154, 118 146
+    C108 154, 88 154, 74 140
+    C62 128, 60 112, 62 98
+    L98 98
+    Z" fill="#ffffff"/>
+
+  <!-- Elephant Eye -->
+  <ellipse cx="150" cy="115" rx="8" ry="5" fill="#7c3aed"/>
+</svg>

@@ -1,0 +1,11 @@
+# Personal notes and local metadata
+notes/
+data/
+
+# Machine-specific Windows shortcuts
+*.lnk
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
